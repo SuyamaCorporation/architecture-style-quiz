@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建築様式クイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-950 text-stone-100 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-amber-400 mb-1">🏛️ 建築様式クイズ</h1>
+  <p class="text-stone-400 text-sm mb-4">ゴシック・バロック・モダニズム・建築写真判定</p>
+
+  <!-- Progress -->
+  <div class="flex items-center gap-3 mb-4">
+    <div class="flex-1 bg-stone-800 rounded-full h-2">
+      <div id="progress-bar" class="bg-amber-500 h-2 rounded-full transition-all" style="width:0%"></div>
+    </div>
+    <span id="progress-text" class="text-stone-400 text-sm whitespace-nowrap">0 / 15</span>
+    <span id="score-display" class="text-amber-400 font-bold text-sm whitespace-nowrap">0点</span>
+  </div>
+
+  <!-- Quiz Card -->
+  <div id="quiz-area">
+    <div class="bg-stone-900 border border-stone-700 rounded-lg p-5 mb-4">
+      <div class="flex gap-2 mb-3">
+        <span id="era-badge" class="bg-amber-900 text-amber-300 text-xs px-2 py-1 rounded font-bold"></span>
+        <span id="region-badge" class="bg-stone-700 text-stone-300 text-xs px-2 py-1 rounded"></span>
+      </div>
+      <p id="question-text" class="text-stone-100 text-base leading-relaxed mb-1"></p>
+      <p id="building-name" class="text-amber-400 text-sm font-bold mt-2"></p>
+    </div>
+
+    <!-- Choices -->
+    <div id="choices" class="grid grid-cols-2 gap-3 mb-4" role="group" aria-label="選択肢"></div>
+
+    <!-- Explanation -->
+    <div id="explanation-panel" class="bg-stone-900 border border-amber-800 rounded p-4 mb-4 hidden">
+      <div class="text-xs text-amber-400 font-bold mb-1">解説</div>
+      <p id="explanation-text" class="text-stone-300 text-sm leading-relaxed"></p>
+    </div>
+
+    <button id="next-btn" onclick="nextQuestion()"
+      class="w-full bg-amber-700 hover:bg-amber-600 text-white font-bold py-2 rounded transition hidden">
+      次の問題 →
+    </button>
+  </div>
+
+  <!-- Result -->
+  <div id="result-area" class="hidden text-center">
+    <div class="bg-stone-900 border border-amber-700 rounded-lg p-8">
+      <div class="text-5xl mb-3">🏆</div>
+      <h2 class="text-2xl font-bold text-amber-400 mb-2">クイズ完了！</h2>
+      <div id="final-score" class="text-4xl font-bold text-white mb-2"></div>
+      <div id="score-pct" class="text-xl text-amber-300 mb-4"></div>
+      <div id="rank-msg" class="text-stone-300 mb-6"></div>
+      <button onclick="restartQuiz()"
+        class="bg-amber-700 hover:bg-amber-600 text-white font-bold py-2 px-8 rounded transition">
+        もう一度挑戦
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {
+    style: "ゴシック",
+    era: "中世（12〜16世紀）", region: "西ヨーロッパ",
+    building: "ノートルダム大聖堂（パリ）",
+    desc: "尖頭アーチ、フライング・バットレス、大きなバラ窓が特徴のこの建築様式は？縦方向の強調と光の演出が神の崇高さを表現する。",
+    explanation: "ゴシック建築は12世紀フランスで生まれ、高い尖塔・尖頭アーチ・ステンドグラスが特徴。ノートルダム大聖堂はその代表作。",
+  },
+  {
+    style: "ロマネスク",
+    era: "中世（10〜12世紀）", region: "西ヨーロッパ",
+    building: "ピサ大聖堂（イタリア）",
+    desc: "厚い石壁、半円形アーチ、小さな窓が特徴のこの建築様式は？重厚で堅固な外観を持ち、中世初期ヨーロッパで広まった。",
+    explanation: "ロマネスク建築はローマ建築を原型とし、丸いアーチと分厚い壁が特徴。ゴシック以前の中世建築様式。",
+  },
+  {
+    style: "バロック",
+    era: "17〜18世紀", region: "ヨーロッパ",
+    building: "ベルサイユ宮殿（フランス）",
+    desc: "豪華な装飾、曲線的な形態、劇的な光と影の対比が特徴のこの建築様式は？絶対王政の権力誇示に多用された。",
+    explanation: "バロック建築は17世紀にイタリアで始まり、豪華な装飾と動的な形態で権力・信仰の壮大さを表現した。ベルサイユ宮殿がその極致。",
+  },
+  {
+    style: "新古典主義",
+    era: "18〜19世紀", region: "ヨーロッパ・アメリカ",
+    building: "パルテノン神殿を範とした建築群",
+    desc: "古代ギリシャ・ローマを手本とし、左右対称・コリント式・ドーリア式の柱廊を用いるこの建築様式は？",
+    explanation: "新古典主義は啓蒙時代に古代建築の理性と秩序への回帰として生まれた。議会・裁判所・博物館に多用された。",
+  },
+  {
+    style: "アールデコ",
+    era: "1920〜1940年代", region: "欧米",
+    building: "クライスラービル（ニューヨーク）",
+    desc: "幾何学的な装飾、垂直線の強調、輝くステンレス鋼の外装が特徴のこの建築様式は？摩天楼の時代に流行した。",
+    explanation: "アールデコは1920〜30年代に流行した装飾様式で、直線・ジグザグ・放射状パターンが特徴。機械時代の美を体現した。",
+  },
+  {
+    style: "アールヌーボー",
+    era: "1890〜1910年代", region: "欧米",
+    building: "パリ・メトロ駅（ギマール設計）",
+    desc: "植物・花・昆虫などの有機的曲線モチーフ、鉄骨と植物装飾の融合が特徴のこの建築様式は？",
+    explanation: "アールヌーボーは自然界の有機的形態を建築に取り込んだ19世紀末の様式。ガウディのサグラダファミリアもこの流れに属する。",
+  },
+  {
+    style: "モダニズム",
+    era: "20世紀（1920年代〜）", region: "世界",
+    building: "バウハウス校舎（デッサウ）",
+    desc: "装飾の排除、機能性の追求、水平連続窓・平屋根・白い外壁が特徴のこの建築様式は？「形態は機能に従う」の思想を体現する。",
+    explanation: "モダニズム建築はバウハウス・ル・コルビュジエらが主導。余分な装飾を排し、機能と構造の美を追求した。",
+  },
+  {
+    style: "ポストモダン",
+    era: "1970〜1990年代", region: "世界",
+    building: "ポートランド公共サービスビル（グレイブス設計）",
+    desc: "歴史様式の引用・コラージュ・ウィット・色彩の復活を特徴とするこの建築様式は？モダニズムへの反動として生まれた。",
+    explanation: "ポストモダン建築はモダニズムの厳格さへの反動で、歴史引用・ユーモア・折衷的装飾を取り入れた。1980年代に世界的に流行。",
+  },
+  {
+    style: "解体主義",
+    era: "1980年代〜現在", region: "世界",
+    building: "ビルバオ・グッゲンハイム美術館（ゲーリー設計）",
+    desc: "歪んだ形態、断片的な表面、予測不能な造形が特徴のこの建築様式は？CADとCNCで実現した複雑な曲面が印象的。",
+    explanation: "解体主義（デコンストラクティビズム）はフランク・ゲーリーら前衛建築家が主導。整合性を意図的に崩した複雑な形態が特徴。",
+  },
+  {
+    style: "ビザンティン",
+    era: "4〜15世紀", region: "東ローマ帝国",
+    building: "アヤソフィア（イスタンブール）",
+    desc: "巨大なドーム、モザイク装飾、十字形プランを特徴とするこの建築様式は？東ローマ帝国のキリスト教建築として発展した。",
+    explanation: "ビザンティン建築は東ローマ帝国の首都コンスタンティノープルで開花。ペンデンティブによるドームと豪華なモザイクが特徴。",
+  },
+  {
+    style: "ゴシック",
+    era: "中世（12〜16世紀）", region: "イギリス",
+    building: "ケルン大聖堂（ドイツ）",
+    desc: "天高くそびえる双塔、無数の尖頭アーチと精緻な石彫り装飾を持つこの建築様式の聖堂建築は？高さと光への志向が神の偉大さを示す。",
+    explanation: "ゴシック様式の最高傑作のひとつ、ケルン大聖堂は高さ157mの双塔が特徴。建設に632年を要した。",
+  },
+  {
+    style: "バロック",
+    era: "17〜18世紀", region: "イタリア",
+    building: "サン・ピエトロ大聖堂広場（ベルニーニ設計）",
+    desc: "楕円形の大列柱廊、ダイナミックな空間演出、彫刻と建築の一体化が特徴のこの様式による空間設計は？",
+    explanation: "バロックのマスター、ベルニーニによるサン・ピエトロ広場の列柱廊は信者を「抱擁する両腕」として設計された。",
+  },
+  {
+    style: "モダニズム",
+    era: "20世紀", region: "フランス",
+    building: "サヴォア邸（ル・コルビュジエ設計）",
+    desc: "ピロティ（1階の柱）、屋上庭園、水平連続窓、自由な平面を実現した「近代建築の五原則」を体現する建築は？",
+    explanation: "ル・コルビュジエのサヴォア邸は近代建築の五原則（ピロティ・屋上庭園・自由な平面・水平窓・自由なファサード）を全て実現した傑作。",
+  },
+  {
+    style: "アールデコ",
+    era: "1930年代", region: "アメリカ",
+    building: "エンパイアステートビル（ニューヨーク）",
+    desc: "段状のシルエット、金属光沢の装飾、頂部のアンテナへと向かう垂直の上昇感が特徴のこの建築は？",
+    explanation: "エンパイアステートビルは1931年完成のアールデコ様式の摩天楼。段状のセットバックと金属光沢の装飾が時代精神を体現。",
+  },
+  {
+    style: "新古典主義",
+    era: "19世紀", region: "ドイツ",
+    building: "ブランデンブルク門（ベルリン）",
+    desc: "6本のドーリア式柱、プロピュライアを範とした正面構成、上部に四頭立て戦車像を持つこの建築は？",
+    explanation: "ブランデンブルク門は1791年建設の新古典主義建築。アテネのアクロポリス入口を参考に設計された。",
+  },
+  {
+    style: "解体主義",
+    era: "1990年代", region: "チェコ",
+    building: "ダンシング・ハウス（プラハ）",
+    desc: "ガラスの「ジンジャー」と曲線コンクリートの「フレッド」が踊るように絡み合うこの建築の様式は？",
+    explanation: "ダンシング・ハウスはフランク・ゲーリーとブラド・ミルニックが設計。解体主義の曲面処理が「踊るカップル」を表現。",
+  },
+  {
+    style: "ビザンティン",
+    era: "11世紀", region: "イタリア",
+    building: "サン・マルコ大聖堂（ヴェネツィア）",
+    desc: "五つのドーム、金地モザイクで覆われた内装、東方的な装飾の豊かさが特徴のこのヴェネツィアの教会は？",
+    explanation: "サン・マルコ大聖堂はビザンティン様式とヴェネツィア独自の商業的豊かさが融合した傑作。4頭のブロンズ馬が有名。",
+  },
+  {
+    style: "アールヌーボー",
+    era: "1900〜1910年代", region: "スペイン",
+    building: "カサ・バトリョ（バルセロナ）",
+    desc: "うろこ状のタイル屋根、骨格を連想させる窓枠、海の生き物のような有機的外観を持つガウディ設計のこの建築様式は？",
+    explanation: "ガウディのカサ・バトリョはカタルーニャ・モデルニスメ（アールヌーボーの地域変奏）の代表作。自然形態をフル活用した。",
+  },
+  {
+    style: "ロマネスク",
+    era: "11〜12世紀", region: "フランス",
+    building: "クリュニー修道院（フランス）",
+    desc: "半円形アーチ、太い柱と厚い壁、暗く荘厳な内部空間が特徴のこの様式の大規模修道院建築は？",
+    explanation: "クリュニー修道院はロマネスク最盛期の巨大建築。半円筒形ヴォールト天井と太い柱が重厚感を生み出す。",
+  },
+  {
+    style: "ポストモダン",
+    era: "1980年代", region: "アメリカ",
+    building: "AT&Tビル（現：550マジソン、ジョンソン設計）",
+    desc: "古典的なペディメント（破風）を頂上に持つ超高層ビル。歴史様式の引用とユーモアが特徴のこの建築様式は？",
+    explanation: "AT&Tビルは破風形のトップで話題を呼んだポストモダン建築の象徴。フィリップ・ジョンソン設計で1984年完成。",
+  },
+];
+
+const STYLES = ["ゴシック","ロマネスク","バロック","新古典主義","アールデコ","アールヌーボー","モダニズム","ポストモダン","解体主義","ビザンティン"];
+
+let qList = [], qi = 0, score = 0, answered = false;
+
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function startQuiz() {
+  qList = shuffle(QUESTIONS).slice(0, 15);
+  qi = 0; score = 0; answered = false;
+  document.getElementById('result-area').classList.add('hidden');
+  document.getElementById('quiz-area').classList.remove('hidden');
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  const q = qList[qi];
+  document.getElementById('era-badge').textContent = q.era;
+  document.getElementById('region-badge').textContent = q.region;
+  document.getElementById('question-text').textContent = q.desc;
+  document.getElementById('building-name').textContent = '🏢 ' + q.building;
+  document.getElementById('explanation-panel').classList.add('hidden');
+  document.getElementById('next-btn').classList.add('hidden');
+
+  const pct = (qi / 15) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = `${qi} / 15`;
+  document.getElementById('score-display').textContent = `${score}点`;
+
+  // Generate 4 choices: correct + 3 random wrong
+  const wrong = shuffle(STYLES.filter(s => s !== q.style)).slice(0, 3);
+  const choices = shuffle([q.style, ...wrong]);
+
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.textContent = c;
+    btn.className = 'bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 py-3 px-4 rounded-lg text-sm font-bold transition';
+    btn.setAttribute('aria-label', c + ' を選択');
+    btn.onclick = () => answer(c, btn, q);
+    choicesEl.appendChild(btn);
+  });
+}
+
+function answer(choice, btn, q) {
+  if (answered) return;
+  answered = true;
+  const correct = choice === q.style;
+  if (correct) score++;
+
+  const choicesEl = document.getElementById('choices');
+  Array.from(choicesEl.children).forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.style) {
+      b.className = b.className.replace(/bg-stone-\d+|hover:bg-stone-\d+|border-stone-\d+/, '') +
+        ' bg-green-800 border-green-500 text-green-100';
+    } else if (b === btn && !correct) {
+      b.className = b.className.replace(/bg-stone-\d+|hover:bg-stone-\d+|border-stone-\d+/, '') +
+        ' bg-red-900 border-red-600 text-red-200';
+    }
+  });
+
+  document.getElementById('explanation-text').textContent = q.explanation;
+  document.getElementById('explanation-panel').classList.remove('hidden');
+  document.getElementById('next-btn').classList.remove('hidden');
+  document.getElementById('next-btn').textContent = qi + 1 >= 15 ? '結果を見る' : '次の問題 →';
+}
+
+function nextQuestion() {
+  qi++;
+  if (qi >= 15) {
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+function showResult() {
+  document.getElementById('quiz-area').classList.add('hidden');
+  document.getElementById('result-area').classList.remove('hidden');
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('progress-text').textContent = '15 / 15';
+  const pct = Math.round((score / 15) * 100);
+  document.getElementById('final-score').textContent = `${score} / 15`;
+  document.getElementById('score-pct').textContent = `正解率 ${pct}%`;
+  const ranks = [[100,'建築史マスター！完璧な知識です。'],[80,'建築通！素晴らしい成績です。'],[60,'建築ファン。もう少しで上級者！'],[40,'建築入門。繰り返し挑戦しよう。'],[0,'これが建築クイズとの出会い。また挑戦！']];
+  document.getElementById('rank-msg').textContent = ranks.find(r => pct >= r[0])[1];
+}
+
+function restartQuiz() { startQuiz(); }
+
+startQuiz();
+</script>
+</body>
+</html>
